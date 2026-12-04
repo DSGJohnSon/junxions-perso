@@ -27,4 +27,18 @@ Jeu de puzzle quotidien dans le navigateur : le joueur construit une jonction ro
 - Les versions du générateur publiées sont figées : une évolution crée une nouvelle version avec une date d'effet.
 
 ## Commandes
-*(à compléter au jalon M0)*
+Prérequis : Node 22.12 ou plus récent, et pnpm 10 (`npm install -g pnpm@10`, version exacte dans `packageManager` du `package.json` racine).
+
+| Commande | Effet |
+|---|---|
+| `pnpm install` | Installe les dépendances de tout le monorepo (`--frozen-lockfile` en CI) |
+| `pnpm dev` | Lance le jeu en local (Vite, http://localhost:5173/) |
+| `pnpm build` | Construit `apps/web` pour GitHub Pages dans `apps/web/dist` (base `/junxions-perso/`) |
+| `pnpm preview` | Sert le build de production en local (sous `/junxions-perso/`) |
+| `pnpm test` | Lance les tests Vitest de tous les paquets |
+| `pnpm --filter @junxions/core test:watch` | Tests de `core` en mode surveillance |
+| `pnpm lint` | ESLint, dont les règles de déterminisme de `packages/core/src` (§10.4) |
+| `pnpm typecheck` | Vérification TypeScript stricte de tous les paquets |
+| `pnpm format` / `pnpm format:check` | Formate le code avec Prettier / vérifie le formatage (CI) |
+
+La CI (`.github/workflows/ci.yml`) enchaîne `format:check`, `lint`, `typecheck`, `test` et `build`, plus un scan de secrets gitleaks. Chaque push sur `main` déploie le jeu sur GitHub Pages (`.github/workflows/pages.yml`).
