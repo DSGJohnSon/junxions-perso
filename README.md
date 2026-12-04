@@ -75,7 +75,7 @@ Ouvre [`docs/ux/maquette-da.html`](docs/ux/maquette-da.html) dans un navigateur 
 
 TypeScript · Vite · Three.js (caméra orthographique, géométrie procédurale) · Preact · Web Worker pour la simulation · Vitest et Playwright · GitHub Pages
 
-La logique du jeu (`packages/core`) est **pure et déterministe** : aucune fonction transcendante, pas de `Math.random`, des courbes de Bézier quadratiques et un pas de temps fixe. Le même code tourne dans le navigateur et en CI, et plus tard sur le serveur qui vérifiera les scores.
+La logique du jeu (`packages/core`) est **pure et déterministe** : aucune fonction transcendante, pas de `Math.random`, des courbes de Bézier polynomiales et un pas de temps fixe. Le même code tourne dans le navigateur et en CI, et plus tard sur le serveur qui vérifiera les scores.
 
 ## Comment il est fait
 

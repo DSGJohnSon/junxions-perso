@@ -45,8 +45,12 @@
 ```
 
 - **Découvrir** : la carte montre les branches d'entrée/sortie (A, B, C…), une **matrice origine-destination** (ex. « A→C : 900 véh/h ») sous forme de flèches proportionnelles, les obstacles et le budget.
-- **Construire** : simulation en pause. Outils de dessin (§4.3). Les routes en cours de tracé portent un **marquage jaune provisoire** et leur coût.
-- **Tester** : simulation libre de 1× à 16×, à arrêter et reprendre à tout moment, avec un retour visuel (§9.3). Les tests sont illimités. On construit et on teste dans **la même vue** (§9.2).
+- **Construire et tester en même temps** (à valider en M1, voir la [note 0001](design/0001-construction.md)) :
+  - le trafic tourne pendant qu'on construit ;
+  - chaque modification relance la simulation, préchauffée, sur le nouveau réseau, de 1× à 16×, avec un retour visuel (§9.3) ;
+  - les outils de dessin sont décrits au §4.3. Les routes en cours de tracé portent un **marquage jaune provisoire** et leur coût, et les voies sans issue sont fermées par des **plots de chantier**.
+  
+  Si l'essai ne convainc pas, on repassera à deux étapes séparées : construction à l'arrêt, puis simulation lancée à la main. Dans les deux cas, on reste dans **la même vue** (§9.2).
 - **Soumettre** : la simulation officielle tourne sans affichage, de façon déterministe, et donne un score. **Les soumissions sont illimitées** : le joueur peut retravailler sa jonction autant qu'il veut pour s'améliorer. On conserve :
   - son **meilleur score du jour**, qui compte pour les étoiles, le partage et, en v2, le classement ;
   - le **nombre d'essais** ;
@@ -58,7 +62,7 @@
 
 ### 4.1 La carte
 
-- Grille de **cellules de 8 m**. Taille variable selon le puzzle, de 48×48 (384 m) à 96×96 (768 m).
+- **Tracé libre** (positions et angles quelconques), arrondi en interne au **décimètre**. La taille de la carte varie selon le puzzle : environ 400 m pour un carrefour, 768 m et plus pour un échangeur autoroutier. Le terrain est **plat** ; les niveaux vont de −1 à +2.
 - **Branches** : routes qui arrivent sur un bord. Chacune a un nombre de voies entrantes et sortantes, une vitesse (50/70/90/110/130 km/h) et une étiquette (A, B, C…). Leur extrémité côté carte est fixe ; le joueur doit les raccorder.
 - **Obstacles** :
   - *bâtiment / zone protégée* : interdit à tous les niveaux ;
@@ -72,31 +76,43 @@
 
 | Élément | Paramètres | Notes |
 |---|---|---|
-| **Segment de route** | voies par sens (0 à 4 ; 0 dans un sens = sens unique), niveau de départ et d'arrivée, courbure | Courbe = **Bézier quadratique** (voir §10.4, déterminisme) |
-| **Nœud** | type de contrôle : aucun / cédez-le-passage / stop / feux | Créé automatiquement quand des segments se rejoignent au même niveau |
-| **Affectation de voies** | flèches directionnelles par voie entrante d'un nœud | Générée automatiquement (heuristique), modifiable par le joueur |
+| **Segment de route** | type de route (ci-dessous), niveau de départ et d'arrivée, courbe | Courbe en **Bézier polynomiale**, quadratique ou cubique (voir §10.4, déterminisme) |
+| **Nœud** | type de contrôle : aucun (priorité à droite) / cédez-le-passage / stop / feux | Créé automatiquement quand des segments se touchent ou se croisent au même niveau ; un croisement en cours de segment coupe les deux routes |
+| **Connexions de voies** | pour chaque voie entrante d'un nœud, les voies sortantes qu'elle peut rejoindre | Générées automatiquement à la création du nœud ; **outil de gestion voie par voie** pour les modifier |
 | **Feux tricolores** | plan de phases (mouvements autorisés + durées) | Plan automatique par défaut (Webster simplifié), modifiable |
-| **Giratoire** (préfabriqué) | rayon (2 à 5 cellules), voies de l'anneau (1 ou 2), nombre de branches | Entrées automatiquement en cédez-le-passage |
+| **Giratoire** | rayon (environ 15 à 40 m), voies de l'anneau (1 ou 2) | Outil qui **transforme un carrefour existant** de 3 branches ou plus. Il coupe ce qui est à l'intérieur du rayon ; entrées automatiquement en cédez-le-passage |
+
+**Types de route** (cartes de la barre d'outils) :
+
+| Famille | Types | Vitesse indicative |
+|---|---|---|
+| Double sens | Locale 1+1 · Nationale 2+2 · Voie rapide 2×2 à terre-plein central | 50 · 90 · 110 km/h |
+| Sens unique | 1, 2 ou 3 voies (touches `1` à `3`), en version locale ou rapide. La bretelle est un sens unique à 1 voie | 50 ou 90 à 130 km/h |
+
+Les deux chaussées d'une autoroute se tracent séparément, en sens unique, grâce à l'aimantation parallèle. **Une voie rapide n'a jamais de carrefour à niveau** : il faut un échangeur.
 | **Préfabriqués d'échangeur** (v1.1) | losange, trèfle, demi-trèfle, turbine | Placés puis entièrement modifiables |
 
 ### 4.3 Outils et contrôles (ordinateur)
 
 | Action | Contrôle |
 |---|---|
-| Dessiner une route | Clic-glisser de nœud à nœud, aimanté à la grille et aux angles (16 directions) |
-| Courber | Glisser la poignée centrale du segment |
-| Voies | Touches `1` à `4` pendant le tracé, ou panneau de propriétés |
-| Niveau | `PageUp` / `PageDown` (−1, 0, +1, +2) ; les rampes sont créées automatiquement si le niveau change entre deux nœuds |
-| Sens unique | `O` (bascule) |
+| Dessiner une route | Outils **droit**, **courbe simple** et **courbe continue** (inspirés de Cities: Skylines 2). On peut partir de n'importe quel point d'une route existante |
+| Aimantation | Activée par défaut : prolongement de la route de départ, pas de 15°, perpendiculaire, parallèle à distance standard, accroche aux routes, avec des lignes guides. `Alt` la coupe |
+| Voies | Touches `1` à `3` pour les sens uniques, ou panneau de propriétés |
+| Niveau | `PageUp` / `PageDown` (−1, 0, +1, +2) ; les rampes sont créées automatiquement. Le pont est automatique au-dessus d'un obstacle infranchissable ; `Shift` pendant le tracé pour passer au-dessus d'une route du joueur |
+| Changer de type | Cliquer sur une route posée avec une autre carte |
 | Sélectionner / éditer | Clic → panneau latéral de propriétés |
-| Supprimer | `Suppr` ou outil gomme |
+| Bulldozer | Clic : supprime le tronçon entre deux carrefours. Glisser le long d'une route : supprime une portion. `Shift` + glisser : supprime une zone rectangulaire. `Suppr` sur la sélection |
+| Annuler un tracé | `Échap` |
 | Annuler / rétablir | `Ctrl+Z` / `Ctrl+Y`, historique illimité dans la session |
 | Caméra | Molette pour le zoom, clic droit ou espace + glisser pour se déplacer |
 | Calques | `L` : afficher un seul niveau à la fois |
 
 ### 4.4 Contraintes géométriques (validées en temps réel)
 
-- **Pente** : 6 m de hauteur par niveau et pente maximale de 8 %, soit une rampe d'au moins **75 m (~10 cellules)** par niveau franchi. Une rampe trop courte s'affiche en rouge et empêche de soumettre.
+- **Pente « arcade »** : 6 m de hauteur par niveau et une rampe d'environ **40 m** par niveau franchi (environ 15 %, valeur à régler en jouant). Une rampe trop courte s'affiche en rouge et empêche de soumettre.
+- **Garde-fous de carrefour** : un tracé passe en rouge et est refusé si l'angle entre deux routes est inférieur à 30°, si deux carrefours sont à moins de 16 m, ou si un carrefour a plus de 5 branches.
+- **Voies en chantier** : une voie qu'on ne peut pas atteindre depuis une entrée, ou qui ne mène à aucune sortie (calcul par voie et par sens), est fermée par des **plots de chantier** à son raccordement. Les véhicules ne la prennent pas.
 - **Rayon de courbure** : il fixe la vitesse maximale du segment (R < 15 m → 20 km/h, R < 40 m → 30 km/h, R < 80 m → 50 km/h, etc.).
 - **Croisements** : deux segments qui se croisent au même niveau créent un nœud. À des niveaux différents, ils passent l'un sous l'autre sans interaction.
 - **Collisions** : interdiction de chevaucher un obstacle ou un autre segment du même niveau (hors nœud). Un écart minimal est imposé entre deux routes parallèles.
@@ -149,7 +165,9 @@ Le **budget** dépend du puzzle (§6.4). Le dépasser empêche de soumettre.
 
 | Contrôle | Comportement |
 |---|---|
-| Aucun | **Priorité à droite** |
+| Aucun (défaut d'un carrefour) | **Priorité à droite**. Si elle fige le carrefour, une alerte invite le joueur à ajouter de la signalisation |
+| Insertion (défaut d'une convergence) | La voie qui s'insère cède le passage |
+| Divergence | Aucune règle (pas de conflit) |
 | Cédez-le-passage | Acceptation de créneau : on entre si le temps avant l'arrivée du prochain véhicule prioritaire au point de conflit dépasse le **créneau critique** (~4 s, 3 s en insertion) |
 | Stop | Arrêt complet obligatoire, puis comme un cédez-le-passage |
 | Feux | Un véhicule n'entre que si son mouvement a le vert ; les tourne-à-gauche « permissifs » cèdent au flux opposé |
@@ -391,7 +409,7 @@ junxions-game/
 
 ```ts
 type Level = -1 | 0 | 1 | 2;
-interface GridPoint { x: number; y: number }   // entiers, en cellules
+interface Point { x: number; y: number }       // entiers, en décimètres
 
 interface Puzzle {
   id: string; number: number; date: string; generatorVersion: string; seed: number;
@@ -411,23 +429,24 @@ interface Puzzle {
 
 interface Layout {                  // ce que le joueur construit (et que l'on sérialise)
   formatVersion: number;
-  nodes: { id: number; at: GridPoint; level: Level; control: Control }[];
+  nodes: { id: number; at: Point; level: Level; control: Control }[];
   segments: {
     id: number; a: number; b: number;        // ids de nœuds
-    ctrl?: GridPoint;                        // point de contrôle Bézier (demi-cellules)
-    lanesAB: number; lanesBA: number;
+    ctrl?: [Point] | [Point, Point];         // points de contrôle Bézier (quadratique ou cubique)
+    roadType: RoadType;                      // locale, nationale, voie rapide, sens unique 1–3 voies…
+    reversed?: boolean;                      // sens unique : de b vers a
   }[];
   signals?: SignalPlan[];
-  laneArrows?: LaneArrowOverride[];
+  laneConnections?: LaneConnectionOverride[]; // modifications de l'outil voie par voie
 }
 ```
 
-Les points d'ancrage sont **entiers** (cellules ou demi-cellules). Toute la géométrie dérivée en découle de façon déterministe.
+Les points d'ancrage sont **entiers, en décimètres** : la liberté de tracé est totale pour le joueur, mais un tracé reste exactement reproductible. Toute la géométrie dérivée en découle de façon déterministe.
 
 ### 10.4 Règles de déterminisme (non négociables dans `core`)
 
 1. **Interdits** dans `packages/core` : `Math.random`, `Date`, `performance.now`, `Math.sin/cos/tan/atan2/exp/log/pow`, ainsi que toute fonction transcendante, dont le dernier bit varie d'un moteur JS à l'autre. Seules `+ − × ÷`, `Math.sqrt`, `Math.abs/min/max/floor/round` sont garanties identiques (IEEE-754). Une règle ESLint `no-restricted-properties` l'impose.
-2. Courbes en **Bézier quadratique** (polynômes) plutôt qu'en arcs de cercle. La longueur d'arc s'obtient par un échantillonnage à pas fixe et `sqrt`.
+2. Courbes en **Bézier polynomiales** (quadratiques ou cubiques) plutôt qu'en arcs de cercle. La longueur d'arc s'obtient par un échantillonnage à pas fixe et `sqrt`.
 3. Les itérations se font dans un **ordre stable** : tableaux triés par identifiant, jamais l'ordre d'insertion d'un `Map` ou `Set` après suppression.
 4. Pas de temps fixe ; aucune dépendance à la fréquence d'affichage.
 5. **Rejeux de référence** (golden replays) en CI : une dizaine de couples (puzzle, tracé) dont le score et le hash de l'état final sont figés. Toute variation fait échouer la CI.
@@ -517,8 +536,13 @@ Les jalons sont livrés dans l'ordre. Chacun se termine par une démo jouable et
 - `core/math` : vec2, Bézier, sfc32, hash.
 - **Fini quand :** `pnpm dev` affiche un sol vide avec la caméra orthographique Three.js et la police Manrope ; `pnpm test` passe en CI ; la page est en ligne sur GitHub Pages.
 
+### M0.5 — Prototype de l'outil de tracé
+- Page de prototype jetable, sans véhicules : tracé libre (droit, courbe simple, courbe continue) depuis n'importe quel point d'une route, aimantation, types de route, forme des carrefours, garde-fous, bulldozer, plots de chantier.
+- **Fini quand :** le PO a testé l'outil et validé la sensation de construction ; une décision d'architecture fixe le noyau géométrique (courbes, décalages, carrefours) à reprendre dans `core`.
+
 ### M1 — Prototype « des voitures qui roulent »
-- Éditeur minimal : tracer et supprimer des segments à 1 voie, au sol, nœuds automatiques.
+- Éditeur : l'outil de tracé validé en M0.5, au sol, nœuds automatiques, plots de chantier.
+- Trafic continu pendant la construction (option C de la note 0001), à évaluer avec le PO.
 - Compilation en graphe de voies, IDM, apparitions sur 2 branches, routage simple.
 - Simulation dans un worker, rendu interpolé.
 - **Fini quand :** sur une carte fixe à 3 branches, je trace un T et les voitures vont de A à B et C sans collision, à 60 i/s.
@@ -606,6 +630,7 @@ API de soumission avec re-simulation, classements, statistiques comparatives, ps
 | 10 | Rendu | **3D légère avec des modèles 3D** low-poly générés par le code ; les panneaux directionnels des branches sont conservés (§9.2) |
 | 11 | Dépôt | https://github.com/DSGJohnSon/junxions-perso, **public**. Mentionner Claude est autorisé. Rien de sensible ne doit être commité, sous la responsabilité de l'agent `repo-curator` (§13) |
 | 12 | Licence | **MIT** |
+| 13 | Construction | Décisions de la [note de design 0001](design/0001-construction.md) : trafic continu à essayer en M1, tracé libre à la Cities: Skylines 2, outil voie par voie, priorité à droite par défaut, pas de carrefour à niveau sur voie rapide, rampes arcade, bulldozer, plots de chantier, terrain plat, cartes de taille variable (§3, §4, §5.4) |
 
 Décisions du lead technique qui en découlent (§4.1), et que le PO peut revoir :
 - la végétation et les parcelles sont dégagées automatiquement sous les routes ;

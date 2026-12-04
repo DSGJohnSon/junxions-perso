@@ -1,6 +1,6 @@
 # Note de design 0001 — Construire une jonction
 
-> Statut : **à trancher par le PO** · 4 décembre 2026 · Rédigée par le lead technique
+> Statut : **décidée** (voir la section « Décisions » en fin de note) · 4 décembre 2026 · Rédigée par le lead technique
 > Concerne : §3 (boucle de jeu), §4 (règles et outils) et §5.7 (simulation) du cahier des charges
 
 La construction est le cœur du jeu. Elle se joue sur six questions. Pour chacune, cette note donne les options, ce qu'elles changent, et ma recommandation. À la fin, un récapitulatif te permet de répondre en une ligne.
@@ -141,6 +141,69 @@ Tu peux répondre « ok pour tout » ou ajuster point par point. Une fois tes ch
 - je mets à jour le cahier des charges (§3, §4.2 à §4.5, §5.7) ;
 - je refais une petite maquette interactive de la barre d'outils et du tracé, si tu veux voir avant de coder ;
 - M1 commence sur cette base.
+
+## Décisions (4 décembre 2026, après discussion avec le PO)
+
+Les recommandations ci-dessus ont été discutées. Voici ce qui a été retenu. **Cette section fait foi** quand elle diffère du reste de la note.
+
+### Q1. Trafic continu, à confirmer en M1
+- On essaie l'option **C** en M1 : le trafic tourne pendant qu'on construit, et chaque modification relance la simulation, préchauffée, sur le nouveau réseau.
+- **Réserve du PO** : le fondu enchaîné ne lui plaît pas. Si l'essai ne convainc pas, on revient à l'option **A** : construction à l'arrêt, puis simulation lancée à la main.
+- L'architecture est la même dans les deux cas, puisque la simulation repart toujours de zéro. Passer de l'une à l'autre ne coûte donc presque rien.
+- **Plots de chantier** :
+  - une voie qu'on ne peut pas atteindre depuis une entrée, ou qui ne mène à aucune sortie, est « en chantier ». Le calcul se fait voie par voie, dans chaque sens ;
+  - des plots orange et blanc la ferment à son raccordement au réseau en service. Ça signale aussi un sens unique posé à l'envers ;
+  - les véhicules ne la prennent jamais, car l'itinéraire est calculé vers une sortie ; les plots rendent visible ce que la simulation sait déjà ;
+  - si une destination n'est pas encore atteignable, les véhicules qui y vont ne partent pas, et le panneau de leur branche affiche « pas d'itinéraire ».
+
+### Q2. Un tracé libre, inspiré de Cities: Skylines 2
+- **Positions et angles libres.** Les coordonnées sont arrondies en interne au **décimètre**, ce qui préserve le déterminisme. Les courbes sont des **Bézier polynomiales**, quadratiques ou cubiques.
+- **Outils** : droit, courbe simple, courbe continue. On peut partir de **n'importe quel point** d'une route existante.
+- **Aimantation riche, activée par défaut** :
+  - prolongement de la route d'où l'on part ;
+  - pas de 15° ;
+  - perpendiculaire ;
+  - parallèle à distance standard ;
+  - accroche aux routes.
+  
+  `Alt` la coupe. Principe : celui qui ne veut pas passer de temps sur son échangeur n'en passe pas, celui qui veut peaufiner en a les moyens.
+- **Rendu** : routes lisses et réalistes, et forme des carrefours générée proprement quel que soit l'angle.
+- **Prototype de l'outil de tracé avant M1**, testé par le PO.
+- Aucune durée de partie n'est visée : la qualité de l'outil prime.
+
+### Q3. Routes typées et voies au carrefour
+- **Double sens** : Locale 1+1, Nationale 2+2, Voie rapide 2×2 à terre-plein central.
+- **Sens unique** : 1, 2 ou 3 voies (touches `1` à `3`), en version locale ou rapide. La bretelle est un sens unique à 1 voie. Les deux chaussées d'une autoroute se tracent séparément, grâce à l'aimantation parallèle.
+- **Voies au carrefour** :
+  - à la création d'un carrefour, l'affectation des voies est **générée automatiquement** ;
+  - un **outil de gestion voie par voie**, dès la v1, permet ensuite de modifier les connexions entre voies entrantes et sortantes.
+
+### Q4. Priorité à droite par défaut
+- Un carrefour à niveau est en **priorité à droite** par défaut, comme en France. Le joueur change ensuite la signalisation avec l'onglet *Signalisation*.
+- **Exceptions** :
+  - une **insertion** (convergence) cède le passage par défaut ;
+  - une **divergence** n'a pas de règle, puisqu'elle n'a pas de conflit.
+- **Carrefour bloqué** : si la priorité à droite fige un carrefour, une alerte invite le joueur à y ajouter de la signalisation.
+- **Voies rapides** : elles ne peuvent **jamais** avoir de carrefour à niveau. Il faut un échangeur.
+- **Giratoire** : on croise d'abord des routes, puis l'outil *Giratoire* transforme le carrefour. Ça marche dès 3 branches. La transformation coupe ce qui est à l'intérieur du rayon, et l'anneau accepte ensuite de nouveaux raccordements.
+- **Garde-fous validés** : angle de moins de 30°, carrefours à moins de 16 m, plus de 5 branches.
+
+### Q5. Niveaux
+Option **C** validée :
+- rampes arcade d'environ 40 m par niveau, à régler en jouant ;
+- pont automatique au-dessus d'une rivière, d'une voie ferrée ou d'une route de décor ;
+- `Shift` pour passer au-dessus d'une route du joueur.
+
+### Q6. Budget et démolition
+- Supprimer rembourse entièrement. On peut dépasser le budget, mais pas soumettre. Le compteur de budget s'affiche dans la barre d'outils.
+- **Bulldozer** :
+  - un clic supprime le tronçon entre deux carrefours ;
+  - un glisser le long d'une route supprime une portion, et les bouts coupés reçoivent des plots ;
+  - `Shift` et un glisser en rectangle suppriment une zone.
+
+### Autres décisions
+- **Taille des cartes** : variable selon le puzzle, et plus grande pour les puzzles d'autoroute (768 m et au-delà).
+- **Terrain plat**, avec des niveaux de −1 à +2. Pas de relief.
 
 ## Prochaines notes de design
 

@@ -22,7 +22,7 @@ Jeu de puzzle quotidien dans le navigateur : le joueur construit une jonction ro
 - Monorepo pnpm : `packages/core` (logique pure, déterministe, sans DOM ni dépendances) et `apps/web` (Vite, Three.js en caméra orthographique, Preact, police Manrope embarquée). Voir l'ADR `docs/decisions/0001-rendu-3d.md`.
 - Direction artistique : `docs/ux/direction-artistique.md` et la maquette `docs/ux/maquette-da.html`. Pas de style d'interface générique : l'identité vient de la signalétique routière française.
 - Hébergement : GitHub et GitHub Pages. Jeu sur ordinateur uniquement ; sur mobile, tableau des scores seulement.
-- **Déterminisme dans `packages/core`** : `Math.random`, `Date`, `performance.now` et toutes les fonctions transcendantes (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`…) sont interdits. Courbes en Bézier quadratiques, pas de temps fixe de 0,05 s, ordre d'itération stable. Voir le §10.4.
+- **Déterminisme dans `packages/core`** : `Math.random`, `Date`, `performance.now` et toutes les fonctions transcendantes (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`…) sont interdits. Courbes en Bézier polynomiales (quadratiques ou cubiques), coordonnées entières en décimètres, pas de temps fixe de 0,05 s, ordre d'itération stable. Voir le §10.4.
 - Ne jamais mettre à jour un rejeu de référence sans l'expliquer et sans l'accord du lead.
 - Les versions du générateur publiées sont figées : une évolution crée une nouvelle version avec une date d'effet.
 
