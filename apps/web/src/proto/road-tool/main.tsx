@@ -115,7 +115,11 @@ function updateLabel(): void {
     return;
   }
   const s = stage.project(at);
-  ui.label.value = { x: s.x, y: s.y, measure, hint, error };
+  // Keep the label on screen (it is centred on x and drawn above y).
+  const margin = 160;
+  const x = Math.min(window.innerWidth - margin, Math.max(margin, s.x));
+  const y = Math.min(window.innerHeight - 20, Math.max(60, s.y));
+  ui.label.value = { x, y, measure, hint, error };
 }
 
 function revealProgress(): number {
