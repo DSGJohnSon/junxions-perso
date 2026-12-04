@@ -14,5 +14,12 @@ export default defineConfig(({ command, isPreview }) => ({
     sourcemap: true,
     // Three.js alone is ~150 kB gzip (ADR 0001); the budget is 1.5 MB compressed (§10.5).
     chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      // Multi-page build: the game and the road-tool prototype (paths relative to the Vite root).
+      input: {
+        main: 'index.html',
+        roadTool: 'proto/road-tool.html',
+      },
+    },
   },
 }));

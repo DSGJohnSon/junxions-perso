@@ -1,0 +1,220 @@
+/* Road-tool prototype: dock, help line and on-map label. Tokens from ui.css. */
+
+#scene {
+  cursor: crosshair;
+}
+
+#scene.is-panning {
+  cursor: grabbing;
+}
+
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  padding: 8px;
+}
+
+.dock .row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.dock .sep {
+  width: 1px;
+  background: var(--line);
+  margin: 4px 2px;
+}
+
+.dock button {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.dock button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.dock button:hover:not(:disabled):not(.on) {
+  background: #f4f2ec;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2, 38px);
+  gap: 4px;
+  align-content: center;
+}
+
+.mode {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+
+.mode svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dock .mode.on {
+  background: #efece4;
+  box-shadow: inset 0 -2.5px 0 var(--yellow);
+}
+
+.cards {
+  display: flex;
+  gap: 4px;
+}
+
+.card {
+  width: 88px;
+  border-radius: 9px;
+  padding: 6px 6px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.card svg {
+  width: 70px;
+  height: 34px;
+}
+
+.card .nm {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.card .pr {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-top: -4px;
+}
+
+.dock .card.on {
+  background: #efece4;
+  box-shadow: inset 0 -2.5px 0 var(--yellow);
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.lanes.is-disabled .lanes__label {
+  opacity: 0.4;
+}
+
+.lanes__label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+
+.lanes__row {
+  display: flex;
+  gap: 3px;
+}
+
+.lane {
+  width: 28px;
+  height: 30px;
+  border-radius: 7px;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.dock .lane.on {
+  background: #efece4;
+  box-shadow: inset 0 -2.5px 0 var(--yellow);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.history .mode {
+  width: 34px;
+  height: 34px;
+}
+
+.help {
+  position: absolute;
+  left: 20px;
+  top: 62px;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  user-select: none;
+  pointer-events: none;
+}
+
+.help__keys {
+  color: var(--muted);
+}
+
+/* Length, cost and snap hint shown on the road being drawn. */
+.road-label {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 14px));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(29, 32, 36, 0.88);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none !important;
+}
+
+.road-label__measure {
+  color: var(--yellow);
+}
+
+.road-label__hint {
+  color: #e4e2dd;
+  font-weight: 600;
+}
+
+.road-label__error {
+  color: #ffb4a8;
+}
