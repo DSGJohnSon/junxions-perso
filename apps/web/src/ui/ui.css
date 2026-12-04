@@ -1,0 +1,50 @@
+/* Overlay UI. Tokens follow docs/ux/direction-artistique.md and the mockup. */
+:root {
+  --ink: #1d2024;
+  --muted: #868b92;
+  --line: #e4e2dd;
+  --yellow: #ffc629;
+  --glass-bg: rgba(251, 250, 247, 0.9);
+  --glass-shadow: 0 6px 24px rgba(20, 24, 20, 0.16), 0 1px 2px rgba(20, 24, 20, 0.08);
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--glass-shadow);
+}
+
+.title-chip {
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  user-select: none;
+}
+
+.title-chip__number,
+.title-chip__sep {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
