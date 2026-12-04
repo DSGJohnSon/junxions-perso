@@ -105,7 +105,7 @@ export function analyseService(
   }
 
   // Closed lane groups per road mouth, so both halves of a road make one row.
-  const closed = new Map<string, { arm: Arm; f: boolean; b: boolean }>();
+  const closed = new Map<string, { arm: Arm; f: boolean; b: boolean; end: boolean }>();
   for (const g of groups) {
     if (inService.has(g.key) || quiet.has(g.edge.id)) continue;
     for (const nodeId of [g.from, g.to]) {
@@ -113,10 +113,26 @@ export function analyseService(
       const key = armKey(nodeId, g.edge.id);
       const arm = geom.arms.get(key);
       if (!arm) continue;
-      const entry = closed.get(key) ?? { arm, f: false, b: false };
+      const entry = closed.get(key) ?? { arm, f: false, b: false, end: false };
       if (g.key.endsWith(':f')) entry.f = true;
       else entry.b = true;
       closed.set(key, entry);
+    }
+  }
+
+  // Dead ends (unfinished roads, cut ends) are closed at their end too.
+  const degree = new Map<number, number>();
+  for (const e of layout.edges.values()) {
+    degree.set(e.a, (degree.get(e.a) ?? 0) + 1);
+    degree.set(e.b, (degree.get(e.b) ?? 0) + 1);
+  }
+  for (const e of layout.edges.values()) {
+    if (quiet.has(e.id)) continue;
+    for (const nodeId of [e.a, e.b]) {
+      if (degree.get(nodeId) !== 1 || layout.nodes.get(nodeId)?.boundary) continue;
+      const key = armKey(nodeId, e.id);
+      const arm = geom.arms.get(key);
+      if (arm) closed.set(key, { arm, f: true, b: true, end: true });
     }
   }
 
@@ -124,7 +140,12 @@ export function analyseService(
   const closures: Closure[] = [];
   const keys = [...closed.keys()].sort();
   for (const key of keys) {
-    const { arm, f, b } = closed.get(key) as { arm: Arm; f: boolean; b: boolean };
+    const { arm, f, b, end } = closed.get(key) as {
+      arm: Arm;
+      f: boolean;
+      b: boolean;
+      end: boolean;
+    };
     const t = arm.type;
     const spans: [number, number][] = [];
     const lanesHalf = ((t.lanesFwd + t.lanesBwd) * LANE_WIDTH) / 2 + t.median / 2;
@@ -141,8 +162,9 @@ export function analyseService(
         spans.push(sideSign > 0 ? [inner, outer] : [-outer, -inner]);
       }
     }
-    const base = addScaled(arm.center, arm.out, 1.4);
-    const back = addScaled(arm.center, arm.out, 2.6);
+    // At a junction the cones face the junction; at a dead end they face the road.
+    const base = addScaled(arm.center, arm.out, end ? 2.2 : 1.4);
+    const back = addScaled(arm.center, arm.out, end ? 1.0 : 2.6);
     const nrm = normalOf(arm.out);
     for (const [s0, s1] of spans) {
       const span = s1 - s0 - 0.8;

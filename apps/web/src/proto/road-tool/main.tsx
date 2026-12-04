@@ -13,7 +13,7 @@ import { locale } from '../../i18n';
 import { Editor, type ToolMode } from './editor/editor';
 import { attachInput } from './editor/input';
 import { frameAt, sampled } from './geom/curve';
-import { demoLayout, initialLayout, MAP_HALF } from './geom/demo';
+import { demoLayout, initialLayout, MAP_HALF, stressLayout } from './geom/demo';
 import { computeNetworkGeom } from './geom/junctions';
 import type { RoadKind } from './geom/road-types';
 import { analyseService } from './geom/service';
@@ -42,9 +42,15 @@ const overlay = new Overlay();
 stage.add(view.group, overlay.group);
 
 const FRESH_MS = 650;
+/** Duration of the stretch when a road is placed. */
+const STRETCH_MS = 150;
 let syncQueued = false;
 const editor = new Editor(
-  hash.has('demo') ? demoLayout() : initialLayout(),
+  hash.get('demo') === 'stress'
+    ? stressLayout()
+    : hash.has('demo')
+      ? demoLayout()
+      : initialLayout(),
   () => queueSync(),
   () => performance.now(),
 );
@@ -69,6 +75,7 @@ function sync(): void {
     fresh: editor.fresh ? editor.fresh.edges : new Set(),
     doomedEdges: doze ? doze.edges : new Set(),
     doomedParts: doze ? doze.parts : [],
+    reveal: revealProgress(),
   });
   const guides: Guide[] = editor.snap ? [...editor.snap.guides] : [];
   overlay.update(guides, doze?.rect ?? null);
@@ -111,11 +118,29 @@ function updateLabel(): void {
   ui.label.value = { x: s.x, y: s.y, measure, hint, error };
 }
 
-// Placement animation: freshly placed markings fade from yellow to white.
+function revealProgress(): number {
+  const fresh = editor.fresh;
+  if (!fresh) return 1;
+  const k = Math.min(1, (performance.now() - fresh.at) / STRETCH_MS);
+  // Ease out: fast start, soft landing.
+  return 1 - (1 - k) * (1 - k) * (1 - k);
+}
+
+// Placement animation: the road stretches out (150 ms), then its markings fade
+// from provisional yellow to white.
+let stretching = false;
 stage.onFrame = () => {
   const fresh = editor.fresh;
   if (!fresh) return false;
-  const k = (performance.now() - fresh.at) / FRESH_MS;
+  const elapsed = performance.now() - fresh.at;
+  if (elapsed < STRETCH_MS + 20) {
+    stretching = true;
+    sync();
+  } else if (stretching) {
+    stretching = false;
+    sync();
+  }
+  const k = elapsed / FRESH_MS;
   view.setFreshProgress(k);
   if (k >= 1) {
     editor.fresh = null;

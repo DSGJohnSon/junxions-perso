@@ -51,7 +51,7 @@ const P = (x: number, y: number): Vec2 => ({ x, y });
 /**
  * Demo network: a T with a dead-end branch (cones), a crossroads, a 5-way
  * junction, a curved Nationale, a one-way ramp leaving a two-way road, a dual
- * carriageway of two one-way roads with an exit ramp, a Voie rapide, and two
+ * carriageway of two one-way roads with an exit and an entry ramp, a Voie rapide, and two
  * one-way roads drawn head to head (cones at both ends).
  */
 export function demoLayout(): Layout {
@@ -78,10 +78,44 @@ export function demoLayout(): Layout {
   l = road(l, line(P(-200, 150), P(200, 150)), 'oneway-fast', 2);
   l = road(l, line(P(200, 168), P(-200, 168)), 'oneway-fast', 2);
   l = road(l, quad(P(60, 150), P(85, 132.5), P(100, 100)), 'oneway-fast', 1);
+  // Entry ramp merging into the carriageway at 35 degrees (insertion: gives way).
+  l = road(l, cubic(P(-140, 118), P(-115, 118), P(-76.4, 138.6), P(-60, 150)), 'oneway-fast', 1);
   // A Voie rapide.
   l = road(l, line(P(-200, 215), P(200, 215)), 'rapide');
   // Two one-way roads drawn head to head: both are out of service.
   l = road(l, line(P(30, -110), P(-25, -80)), 'oneway', 1);
   l = road(l, line(P(-80, -40), P(-25, -80)), 'oneway', 1);
+  return l;
+}
+
+/** Awkward cases for checking junction shapes (URL hash #demo=stress). */
+export function stressLayout(): Layout {
+  let l = initialLayout();
+  // 1. Nationale crossed by a Locale at 50 degrees.
+  l = road(l, line(P(-200, -120), P(-60, -120)), 'nationale');
+  l = road(l, line(P(-160, -170), P(-100, -70)), 'locale');
+  // 2. Y: a Locale splitting into two Locales 70 degrees apart.
+  l = road(l, line(P(10, -160), P(10, -110)), 'locale');
+  l = road(l, line(P(10, -110), P(-20, -67)), 'locale');
+  l = road(l, line(P(10, -110), P(40, -67)), 'locale');
+  // 3. A curved Locale ending on a curved Nationale (T on curves).
+  l = road(l, quad(P(80, -170), P(160, -150), P(200, -70)), 'nationale');
+  l = road(l, quad(P(110, -60), P(140, -100), P(168.5, -134)), 'locale');
+  // 4. Mixed widths: Nationale through, 2-lane one-way and Locale crossing.
+  l = road(l, line(P(-200, 40), P(-60, 40)), 'nationale');
+  l = road(l, line(P(-130, -10), P(-130, 40)), 'oneway', 2);
+  l = road(l, line(P(-130, 40), P(-115, 85)), 'locale');
+  // 5. Two Locales meeting at exactly 30 degrees (the limit) on a third one.
+  l = road(l, line(P(0, 20), P(120, 20)), 'locale');
+  l = road(l, line(P(60, 20), P(10, 80)), 'locale');
+  l = road(l, line(P(60, 20), P(60 - 60 * 0.342, 20 + 60 * 0.94)), 'locale');
+  // 6. Curve crossing a curve.
+  l = road(l, quad(P(-200, 120), P(-120, 60), P(-40, 140)), 'locale');
+  l = road(l, quad(P(-190, 160), P(-110, 180), P(-60, 70)), 'nationale');
+  // 7. Five branches with mixed widths around (100, 130).
+  l = road(l, line(P(30, 130), P(170, 130)), 'nationale');
+  l = road(l, line(P(100, 130), P(100, 70)), 'locale');
+  l = road(l, line(P(100, 130), P(60, 190)), 'oneway', 1);
+  l = road(l, line(P(140, 190), P(100, 130)), 'oneway', 2);
   return l;
 }

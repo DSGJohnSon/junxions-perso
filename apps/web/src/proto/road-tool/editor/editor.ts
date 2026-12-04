@@ -35,9 +35,7 @@ import {
   refDirsAt,
   snapPoint,
   type DrawFrom,
-  type Guide,
   type ParallelRef,
-  type SnapHint,
   type SnapResult,
 } from '../geom/snap';
 import { validateAdd, validateCurve, type Violation } from '../geom/validate';
@@ -499,11 +497,7 @@ function rectParts(layout: Layout, a: Vec2, b: Vec2): { edgeId: number; t0: numb
     const e = layout.edges.get(id) as LayoutEdge;
     if (e.fixed) continue;
     const n = 96;
-    const at = (t: number) => {
-      const sm = e.curve;
-      // Evaluate through the cached polyline-free path: exact polynomial.
-      return evalPoint(sm, t);
-    };
+    const at = (t: number) => evalPoint(e.curve, t);
     let runStart: number | null = null;
     let prevT = 0;
     let prevIn = inside(at(0));
@@ -546,5 +540,3 @@ function groupParts(
   }
   return [...by.entries()].map(([edgeId, intervals]) => ({ edgeId, intervals }));
 }
-
-export type { Guide, SnapHint };

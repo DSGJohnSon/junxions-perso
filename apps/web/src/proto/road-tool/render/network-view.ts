@@ -35,6 +35,8 @@ export const ROAD_COLORS = {
 } as const;
 
 const H_ASPHALT = 0.04;
+/** Junction surfaces sit just under the road ribbons they may overlap. */
+const H_JUNCTION = 0.035;
 const H_PROVISIONAL = 0.05;
 const H_MARK = 0.07;
 const H_HIGHLIGHT = 0.12;
@@ -55,6 +57,8 @@ export interface ViewOptions {
   /** Bulldozer highlight. */
   readonly doomedEdges: ReadonlySet<number>;
   readonly doomedParts: readonly { edgeId: number; t0: number; t1: number }[];
+  /** Placement animation of the fresh edges, 0 to 1 (1 = fully drawn). */
+  readonly reveal: number;
 }
 
 interface DashStyle {
@@ -185,7 +189,9 @@ export class NetworkView {
       const eg = geom.edges.get(id) as EdgeGeom;
       const L = eg.sampled.length;
       const s0 = eg.trimA;
-      const s1 = L - eg.trimB;
+      let s1 = L - eg.trimB;
+      // Placement animation: freshly placed roads stretch from their start.
+      if (opts.reveal < 1 && opts.fresh.has(id)) s1 = s0 + (s1 - s0) * opts.reveal;
       if (s1 - s0 <= 0.05) continue;
       const provisional = opts.provisional.has(id);
       const frames = sliceFrames(eg.sampled, s0, s1);
@@ -197,11 +203,13 @@ export class NetworkView {
         provisional ? H_PROVISIONAL : H_ASPHALT,
       );
       const marks = provisional ? this.yellow : opts.fresh.has(id) ? this.freshMarks : this.white;
-      this.edgeMarkings(eg, frames, s0, s1, marks, provisional ? H_PROVISIONAL + 0.02 : H_MARK);
+      if (s1 - s0 > 2) {
+        this.edgeMarkings(eg, frames, s0, s1, marks, provisional ? H_PROVISIONAL + 0.02 : H_MARK);
+      }
     }
 
     for (const j of geom.junctions) {
-      polygon(this.asphalt, j.outline, H_ASPHALT);
+      polygon(this.asphalt, j.outline, H_JUNCTION);
     }
     for (const gw of geom.giveWays) giveWay(this.white, gw.a, gw.b, gw.travel, H_MARK);
 
@@ -307,8 +315,13 @@ export class NetworkView {
     const sepDash: DashStyle = fast ? { on: 6, off: 9 } : { on: 3, off: 4.5 };
     const lanesHalf = eg.half - t.shoulder;
     // Edge lines ("rives"), just outside the outer lanes.
-    strip(out, frames, lanesHalf, lanesHalf + lineW, h);
-    strip(out, frames, -lanesHalf - lineW, -lanesHalf, h);
+    for (const side of [1, -1]) {
+      const gaps = eg.edgeLineGaps.filter((g) => g.side === side);
+      for (const [a, b] of rangesMinus(s0, s1, gaps)) {
+        const off = side * lanesHalf;
+        strip(out, sliceFrames(eg.sampled, a, b), off, off + side * lineW, h);
+      }
+    }
 
     if (t.lanesBwd === 0) {
       for (let k = 1; k < t.lanesFwd; k++) {
@@ -383,6 +396,27 @@ export class NetworkView {
   }
 }
 
+/** [s0, s1] without the gap intervals, as sorted sub-ranges longer than 5 cm. */
+function rangesMinus(
+  s0: number,
+  s1: number,
+  gaps: readonly { from: number; to: number }[],
+): [number, number][] {
+  let out: [number, number][] = [[s0, s1]];
+  for (const g of gaps) {
+    const next: [number, number][] = [];
+    for (const [a, b] of out) {
+      if (g.to <= a || g.from >= b) next.push([a, b]);
+      else {
+        if (g.from > a) next.push([a, g.from]);
+        if (g.to < b) next.push([g.to, b]);
+      }
+    }
+    out = next;
+  }
+  return out.filter(([a, b]) => b - a > 0.05);
+}
+
 /** Ribbon between two offsets along the frames. */
 function strip(
   out: TriMesh,
@@ -421,7 +455,7 @@ function dashed(
   // Start with half a gap so dashes never touch the junction mouth.
   for (let s = s0 + style.off / 2; s < s1 - 0.2; s += style.on + style.off) {
     const e = Math.min(s + style.on, s1 - 0.2);
-    if (e - s < 0.3) break;
+    if (e - s < Math.min(1, style.on)) break;
     strip(out, sliceFrames(sm, s, e), offset - half, offset + half, h);
   }
 }

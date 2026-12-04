@@ -248,7 +248,7 @@ function candidateDirs(from: DrawFrom): Candidate[] {
       const r = HALF15[(k + 48) % 48] as Vec2;
       out.push({
         dir: rotate(from.arcTangent, r),
-        weight: k === 0 ? 1.6 : 1,
+        weight: k === 0 ? 2.2 : 1,
         hint: k === 0 ? { key: 'continue' } : { key: 'turn', value: Math.abs(k) * 15 },
       });
     }
@@ -256,7 +256,7 @@ function candidateDirs(from: DrawFrom): Candidate[] {
   }
   for (const ref of from.refDirs) {
     if (ref.kind === 'continue') {
-      out.push({ dir: ref.dir, weight: 1.8, hint: { key: 'continue' } });
+      out.push({ dir: ref.dir, weight: 2.4, hint: { key: 'continue' } });
     }
     for (let k = 1; k < 24; k++) {
       const dir = rotate(ref.dir, STEP15[k] as Vec2);
@@ -266,7 +266,7 @@ function candidateDirs(from: DrawFrom): Candidate[] {
       const perp = deg === 90;
       out.push({
         dir,
-        weight: perp ? 1.4 : 1,
+        weight: perp ? 2 : 1,
         hint: perp ? { key: 'perp' } : { key: 'angle', value: deg },
       });
     }
@@ -290,8 +290,8 @@ function snapDirection(ctx: SnapContext, from: DrawFrom, cursor: Vec2): SnapResu
     const along = dot(rel, c.dir);
     if (along <= 0.5) continue;
     const lateral = Math.abs(cross(c.dir, rel));
-    // Magnet in screen space, capped to about 6 degrees so far points stay free.
-    const tol = Math.min(ctx.radius * c.weight, along * 0.1 * c.weight);
+    // Magnet in screen space, capped to a few degrees so far points stay free.
+    const tol = Math.min(ctx.radius * c.weight, along * 0.08 * c.weight);
     if (lateral > tol) continue;
     const score = lateral / c.weight;
     if (!best || score < best.score) best = { c, along, score };

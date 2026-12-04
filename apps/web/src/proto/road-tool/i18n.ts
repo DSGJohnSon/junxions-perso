@@ -15,7 +15,7 @@ const fr = {
   'road.nationale': 'Nationale',
   'road.rapide': 'Voie rapide',
   'road.oneway': 'Sens unique',
-  'road.oneway-fast': 'Sens unique rapide',
+  'road.oneway-fast': 'Chaussée rapide',
   'road.ramp': 'Bretelle',
   'road.cost': '{n} ¤/m',
   'lanes.label': 'Voies',
@@ -47,6 +47,8 @@ const fr = {
   'error.too-many': 'Trop de branches (5 au plus)',
   'error.tight-curve': 'Courbe trop serrée',
   'error.too-short': 'Route trop courte',
+  'error.expressway': 'Pas de carrefour à niveau sur une voie rapide',
+  'error.overlap': 'Chevauche une autre route',
 } as const;
 
 export type ProtoKey = keyof typeof fr;
@@ -63,7 +65,7 @@ const en: Record<ProtoKey, string> = {
   'road.nationale': 'Main road',
   'road.rapide': 'Expressway',
   'road.oneway': 'One-way',
-  'road.oneway-fast': 'Fast one-way',
+  'road.oneway-fast': 'Fast carriageway',
   'road.ramp': 'Ramp',
   'road.cost': '{n} ¤/m',
   'lanes.label': 'Lanes',
@@ -94,6 +96,8 @@ const en: Record<ProtoKey, string> = {
   'error.too-many': 'Too many branches (5 at most)',
   'error.tight-curve': 'Curve too tight',
   'error.too-short': 'Road too short',
+  'error.expressway': 'No at-grade junction on an expressway',
+  'error.overlap': 'Overlaps another road',
 };
 
 const catalogues: Record<Locale, Record<ProtoKey, string>> = { fr, en };

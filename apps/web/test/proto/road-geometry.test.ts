@@ -103,6 +103,36 @@ describe('layout', () => {
     expect(validateAdd(close)?.code).toBe('too-close');
   });
 
+  it('refuses a road overlapping another one without meeting it', () => {
+    const base = add(emptyLayout(), line(P(-50, 0), P(50, 0))).layout;
+    expect(validateAdd(add(base, line(P(-40, 6), P(40, 6))))?.code).toBe('overlap');
+    // A parallel road at a standard gap is fine.
+    expect(validateAdd(add(base, line(P(-40, 12), P(40, 12))))).toBeNull();
+  });
+
+  it('refuses at-grade junctions on expressways but lets carriageways split', () => {
+    const rapide = add(emptyLayout(), line(P(-50, 0), P(50, 0)), 'rapide').layout;
+    expect(validateAdd(add(rapide, line(P(0, -40), P(0, 40))))?.code).toBe('expressway');
+    const carriageway = add(emptyLayout(), line(P(-80, 0), P(80, 0)), 'oneway-fast', 2).layout;
+    const exit = addRoad(carriageway, {
+      curve: quad(P(0, 0), P(20, -12), P(40, -40)),
+      type: { kind: 'oneway-fast', lanes: 1 },
+      start: { kind: 'edge', id: [...carriageway.edges.keys()][0] as number, t: 0.5 },
+      end: FREE,
+    });
+    expect(validateAdd(exit)).toBeNull();
+    // A two-way road joining the carriageway is an at-grade junction: refused.
+    expect(
+      validateAdd(
+        add(carriageway, line(P(10, -40), P(10, 0)), 'locale', 1, {
+          kind: 'edge',
+          id: [...carriageway.edges.keys()][0] as number,
+          t: 90 / 160,
+        }),
+      )?.code,
+    ).toBe('expressway');
+  });
+
   it('bulldozes a section between junctions and cuts part of a road', () => {
     let l = add(emptyLayout(), line(P(-50, 0), P(50, 0))).layout;
     l = add(l, line(P(0, 0), P(0, 40)), 'locale', 1, FREE).layout;
@@ -136,6 +166,30 @@ describe('junction geometry', () => {
     expect(trims[0]).toBeGreaterThan(4);
   });
 
+  it('marks give-way only at insertions (priorité à droite elsewhere)', () => {
+    const geom = computeNetworkGeom(demoLayout());
+    // The demo has one insertion: the entry ramp merging into the carriageway.
+    expect(geom.giveWays).toHaveLength(1);
+  });
+
+  it('keeps the main road uncut through a shallow diverge', () => {
+    const l = add(emptyLayout(), line(P(-80, 0), P(80, 0)), 'oneway-fast', 2).layout;
+    const id = [...l.edges.keys()][0] as number;
+    const r = addRoad(l, {
+      curve: quad(P(0, 0), P(20, -12), P(40, -40)),
+      type: { kind: 'oneway-fast', lanes: 1 },
+      start: { kind: 'edge', id, t: 0.5 },
+      end: FREE,
+    }).layout;
+    const geom = computeNetworkGeom(r);
+    const main = [...geom.edges.values()].filter((e) => e.edge.type.lanes === 2);
+    expect(main).toHaveLength(2);
+    for (const e of main) {
+      expect(e.trimA + e.trimB).toBe(0);
+      expect(e.edgeLineGaps).toHaveLength(1);
+    }
+  });
+
   it('gives every demo junction a non-degenerate outline', () => {
     const l = demoLayout();
     const geom = computeNetworkGeom(l);
@@ -151,7 +205,7 @@ describe('junction geometry', () => {
 });
 
 describe('service', () => {
-  it('puts a through road in service and closes a dead-end branch with cones', () => {
+  it('puts a through road in service and closes dead ends with cones', () => {
     let l = initialLayout();
     // West stub end (-170, 10) to east stub end (170, -20).
     const west = nodeNear(l, P(-170, 10)) as { id: number };
@@ -163,8 +217,9 @@ describe('service', () => {
       end: { kind: 'node', id: east.id },
     }).layout;
     let s = analyseService(l, computeNetworkGeom(l));
-    expect(s.cones).toHaveLength(0);
     expect(s.inService.size).toBeGreaterThan(0);
+    // Only the unconnected north stub is closed, at its end.
+    expect(s.closures).toHaveLength(1);
 
     const mid = [...l.edges.values()].find((e) => !e.fixed) as { id: number };
     l = addRoad(l, {
@@ -174,8 +229,9 @@ describe('service', () => {
       end: FREE,
     }).layout;
     s = analyseService(l, computeNetworkGeom(l));
-    expect(s.cones.length).toBeGreaterThan(2);
-    expect(s.closures).toHaveLength(1);
+    expect(s.cones.length).toBeGreaterThan(6);
+    // North stub end, branch mouth on the through road, branch end.
+    expect(s.closures).toHaveLength(3);
   });
 
   it('closes one-way roads drawn head to head', () => {

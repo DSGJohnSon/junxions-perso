@@ -35,6 +35,11 @@ export interface EdgeGeom {
   /** Arc length trimmed at node a and at node b. */
   readonly trimA: number;
   readonly trimB: number;
+  /**
+   * Stretches where an edge line is interrupted because a branch leaves the road
+   * there (side +1 = +normal of the curve tangent), in arc length along the edge.
+   */
+  readonly edgeLineGaps: readonly { side: number; from: number; to: number }[];
 }
 
 /** A road mouth at a node: where the road ribbon meets the junction surface. */
@@ -86,6 +91,8 @@ interface ArmWork {
   readonly dir: Vec2;
   readonly angle: number;
   trim: number;
+  /** Main road going straight through a merge or diverge: its ribbon is not cut. */
+  through: boolean;
 }
 
 interface EdgeGeomWork {
@@ -95,7 +102,13 @@ interface EdgeGeomWork {
   half: number;
   trimA: number;
   trimB: number;
+  edgeLineGaps: { side: number; from: number; to: number }[];
 }
+
+/** Two arms this close to opposite form a straight road through the node (about 10 degrees). */
+const STRAIGHT_DOT = -0.985;
+/** Branches closer than 60 degrees to the main road make a merge or diverge. */
+const SHALLOW_DOT = 0.5;
 
 /** How far along an arm the facing-edge intersection is searched. */
 const ARM_SEARCH = 90;
@@ -150,6 +163,7 @@ export function computeNetworkGeom(layout: Layout): NetworkGeom {
       half: halfWidth(type),
       trimA: 0,
       trimB: 0,
+      edgeLineGaps: [],
     };
     work.set(id, eg);
     if (edge.a === edge.b) continue;
@@ -157,7 +171,7 @@ export function computeNetworkGeom(layout: Layout): NetworkGeom {
       const nodeId = atA ? edge.a : edge.b;
       const dir = directionFrom(edge, nodeId);
       const list = byNode.get(nodeId) ?? [];
-      list.push({ eg, atA, dir, angle: pseudoAngle(dir), trim: 0 });
+      list.push({ eg, atA, dir, angle: pseudoAngle(dir), trim: 0, through: false });
       byNode.set(nodeId, list);
     }
   }
@@ -221,6 +235,7 @@ export function computeNetworkGeom(layout: Layout): NetworkGeom {
       if (arm.atA) arm.eg.trimA = arm.trim;
       else arm.eg.trimB = arm.trim;
     }
+    if (n === 3) markPassThrough(list);
   }
 
   // Pass 2: keep at least a short ribbon on every edge.
@@ -235,7 +250,7 @@ export function computeNetworkGeom(layout: Layout): NetworkGeom {
     }
   }
   for (const list of byNode.values()) {
-    for (const arm of list) arm.trim = arm.atA ? arm.eg.trimA : arm.eg.trimB;
+    for (const arm of list) if (!arm.through) arm.trim = arm.atA ? arm.eg.trimA : arm.eg.trimB;
   }
 
   // Pass 3: outlines, arms and give-way lines.
@@ -273,6 +288,34 @@ export function computeNetworkGeom(layout: Layout): NetworkGeom {
   const edges = new Map<number, EdgeGeom>();
   for (const [id, eg] of work) edges.set(id, eg);
   return { edges, junctions, arms, giveWays };
+}
+
+/**
+ * Merge or diverge: a branch leaving a straight road at a shallow angle. The
+ * main road keeps its ribbon and markings through the node (only its edge line
+ * is interrupted along the mouth); the junction surface just fills the gore.
+ * Arms keep their trims for the outline.
+ */
+function markPassThrough(list: readonly ArmWork[]): void {
+  for (let i = 0; i < 3; i++) {
+    const a = list[i] as ArmWork;
+    const b = list[(i + 1) % 3] as ArmWork;
+    const c = list[(i + 2) % 3] as ArmWork;
+    if (dot(a.dir, b.dir) > STRAIGHT_DOT || Math.abs(a.eg.half - b.eg.half) > 0.01) continue;
+    if (Math.max(dot(c.dir, a.dir), dot(c.dir, b.dir)) < SHALLOW_DOT) return;
+    for (const m of [a, b]) {
+      m.through = true;
+      const L = m.eg.sampled.length;
+      // Side of the branch relative to the arm, then in the edge's own frame.
+      const armSide = cross(m.dir, c.dir) > 0 ? 1 : -1;
+      const side = m.atA ? armSide : -armSide;
+      const range = m.atA ? { from: 0, to: m.trim } : { from: L - m.trim, to: L };
+      m.eg.edgeLineGaps.push({ side, ...range });
+      if (m.atA) m.eg.trimA = 0;
+      else m.eg.trimB = 0;
+    }
+    return;
+  }
 }
 
 /**
@@ -314,69 +357,33 @@ function polygonArea(pts: readonly Vec2[]): number {
 }
 
 /**
- * Give-way lines on the entry lanes of the minor roads. Automatic hierarchy
- * (design note 0001, Q4): the two arms of highest rank have right of way; when
- * more than two arms share the highest rank, every entry gives way.
+ * Give-way lines (PO decision, design note 0001, Q4). At-grade junctions are
+ * "priorité à droite" by default, which has no marking in France. Only an
+ * insertion, where two one-way flows merge into one, gets a give-way line on the
+ * flow that joins at an angle. A divergence has no rule.
  */
 function addGiveWays(list: readonly ArmWork[], out: GiveWay[]): void {
-  let top = 0;
-  for (const a of list) top = Math.max(top, a.eg.type.rank);
-  const tops = list.filter((a) => a.eg.type.rank === top);
-  // The main road: the two top-rank arms, or among more, the straightest pair.
-  const main = new Set<ArmWork>();
-  if (tops.length <= 2) for (const a of tops) main.add(a);
-  else {
-    let best = -0.85;
-    let pair: [ArmWork, ArmWork] | null = null;
-    for (let i = 0; i < tops.length; i++) {
-      for (let j = i + 1; j < tops.length; j++) {
-        const a = tops[i] as ArmWork;
-        const b = tops[j] as ArmWork;
-        const d = dot(a.dir, b.dir);
-        if (d < best) {
-          best = d;
-          pair = [a, b];
-        }
-      }
-    }
-    // A crossroads of equal roads has two straight pairs: nobody has priority.
-    if (pair && !(tops.length >= 4 && hasSecondStraightPair(tops, pair))) {
-      main.add(pair[0]);
-      main.add(pair[1]);
-    }
-  }
-  for (const arm of list) {
-    const t = arm.eg.type;
-    if (main.has(arm)) continue;
-    // Entry lanes: forward lanes when the edge ends here, backward lanes otherwise.
-    const entering = arm.atA ? t.lanesBwd : t.lanesFwd;
-    if (entering === 0) continue;
-    const f = armFrame(arm.eg, arm.atA, arm.trim + 0.5);
-    const nrm = normalOf(f.out);
-    // Entry lanes lie on the right-hand side of the arm (-normal), past the median.
-    const inner = t.lanesBwd === 0 ? arm.eg.half - t.shoulder : t.median / 2;
-    const outer = inner - entering * LANE_WIDTH;
-    const sideIn = t.lanesBwd === 0 ? inner : -inner;
-    const sideOut = t.lanesBwd === 0 ? outer : -inner - entering * LANE_WIDTH;
-    out.push({
-      a: addScaled(f.p, nrm, sideIn),
-      b: addScaled(f.p, nrm, sideOut),
-      travel: { x: -f.out.x, y: -f.out.y },
-    });
-  }
+  if (list.length !== 3 || !list.every((a) => a.eg.type.lanesBwd === 0)) return;
+  // A one-way road flows into the node when the node is its end (b).
+  const incoming = list.filter((a) => !a.atA);
+  const outgoing = list.filter((a) => a.atA);
+  if (incoming.length !== 2 || outgoing.length !== 1) return;
+  const exit = outgoing[0] as ArmWork;
+  const [p, q] = incoming as [ArmWork, ArmWork];
+  // The main flow is the one that goes straight on (its arm is opposite the exit).
+  const merging = dot(p.dir, exit.dir) < dot(q.dir, exit.dir) ? q : p;
+  const t = merging.eg.type;
+  const f = armFrame(merging.eg, merging.atA, merging.trim + 0.5);
+  const nrm = normalOf(f.out);
+  const half = (t.lanesFwd * LANE_WIDTH) / 2;
+  out.push({
+    a: addScaled(f.p, nrm, half),
+    b: addScaled(f.p, nrm, -half),
+    travel: { x: -f.out.x, y: -f.out.y },
+  });
 }
 
 /** Arm lookup helper. */
 export function armKey(nodeId: number, edgeId: number): string {
   return `${nodeId}:${edgeId}`;
-}
-
-function hasSecondStraightPair(arms: readonly ArmWork[], pair: [ArmWork, ArmWork]): boolean {
-  const rest = arms.filter((a) => a !== pair[0] && a !== pair[1]);
-  for (let i = 0; i < rest.length; i++) {
-    for (let j = i + 1; j < rest.length; j++) {
-      if (dot((rest[i] as ArmWork).dir, (rest[j] as ArmWork).dir) < -0.85) return true;
-    }
-  }
-  return false;
 }
